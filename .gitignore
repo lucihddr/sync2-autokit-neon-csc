@@ -1,0 +1,39 @@
+# Compiled binaries & assembly outputs
+*.exe
+*.dll
+*.bin
+*.o
+*.so
+*.a
+tests/test_harness
+tests/test_v2_vs_v1
+tests/verify_patched_pe
+tests/verify_patched_pe_v2
+
+# Generated header embedding extracted AutoKit.exe code and LUT
+wince/cscbench_blobs.h
+cscbench_blobs.h
+
+# Proprietary binaries & backups
+AutoKit*
+!AutoKit*.md
+
+# Packed s2am jobs, configs, and raw vehicle logs
+jobs/
+*.cfg
+*.log
+drive.log
+watch.log
+guard*.log
+health*.log
+inventory.txt
+install_log.txt
+SyncApps.xml
+
+# Python / OS / editor noise
+__pycache__/
+*.py[cod]
+.DS_Store
+._*
+.vscode/
+.idea/

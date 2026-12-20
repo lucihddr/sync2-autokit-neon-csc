@@ -1,0 +1,26 @@
+s2amcscbench: 640x384 I420->RGB565 microbenchmark (read-only; AutoKit.exe untouched)
+frames=200 batches=20x10 warmup=5 timer=QPC qpc_freq=8000000
+v1_sha256=8e48d42ca8f69f373b60fd4e6bd9e5998ae4c1b8d9bc95aa9bfbfe9edda63e83
+dib_mode=BI_BITFIELDS_RGB565 dib_ptr=0x003d0000 dib&15=0 ram_ptr=0x002d0000 ram&15=0
+y&15=0 u&7=0 v&7=0 l1&15=0 hinted_active=YES
+
+--- CSC Benchmarks (640x384, 200 frames, ms/frame) ---
+(a) orig scalar -> DIB     avg=10.45ms med=10.20 min=9.33 max=12.29 fps=95.65 vsOrig=1.00x vsV1=0.77x csum=0x2ca2676e
+(b) v1 .neon -> DIB        avg=8.05ms med=7.77 min=7.44 max=9.98 fps=124.10 vsOrig=1.29x vsV1=1.00x csum=0xaea1e4d6
+(c) v2-nohints -> DIB      avg=3.58ms med=3.54 min=2.95 max=4.28 fps=278.62 vsOrig=2.91x vsV1=2.24x csum=0xaea1e4d6
+(d) v2-hints-nopld -> DIB  avg=3.48ms med=3.52 min=2.78 max=4.72 fps=287.10 vsOrig=3.00x vsV1=2.31x csum=0xaea1e4d6
+(e) v2-hints-pld -> DIB    avg=3.11ms med=3.01 min=2.55 max=4.13 fps=321.54 vsOrig=3.36x vsV1=2.59x csum=0xaea1e4d6
+(f) v2-hints-nopld -> RAM  avg=3.50ms med=3.45 min=2.97 max=4.69 fps=285.38 vsOrig=2.98x vsV1=2.29x csum=0xaea1e4d6
+(g) v2-l1row (1280 B)      avg=3.22ms med=3.23 min=2.56 max=3.87 fps=310.17 vsOrig=3.24x vsV1=2.49x csum=0x89a3b67f
+
+bitexact_check: PASS (v1 == v2-nohints == v2-hints-nopld == v2-hints-pld == v2-RAM)
+
+--- (h) Raw Memory Bandwidth (491,520 B x 200) ---
+memset -> DIB              avg=1.53ms med=1.52 min=1.13 max=1.96 fps=653.59 BW=306.37MB/s csum=0x652c9dc5
+memset -> malloc RAM       avg=1.52ms med=1.54 min=1.13 max=1.87 fps=655.73 BW=307.37MB/s csum=0x652c9dc5
+memcpy -> DIB              avg=2.79ms med=2.74 min=2.29 max=3.76 fps=358.03 BW=167.83MB/s csum=0x0d3c9dc5
+memcpy -> malloc RAM       avg=2.83ms med=2.82 min=2.28 max=3.75 fps=353.10 BW=165.51MB/s csum=0x0d3c9dc5
+neon-vst1 -> DIB           avg=1.46ms med=1.47 min=1.10 max=1.87 fps=680.73 BW=319.09MB/s csum=0x34fd5dc5
+neon-vst1 -> malloc RAM    avg=1.50ms med=1.65 min=1.10 max=1.80 fps=666.22 BW=312.29MB/s csum=0x34fd5dc5
+
+sink=0x5769cd91

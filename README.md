@@ -25,12 +25,17 @@ writing into a real top-down 16-bit RGB565 `CreateDIBSection` (see
 | `(d)` `v2-hints-nopld` | 3.48 | 3.52 | 2.78 | 3.00x | 2.31x | + guarded `:128`/`:64` alignment hints |
 | **`(e)` `v2-hints-pld`** | **3.11** | **3.01** | **2.55** | **3.36x** | **2.59x** | **+ `pld` prefetching (shipped kernel)** |
 | `(f)` `v2-hints-nopld -> malloc` | 3.50 | 3.45 | 2.97 | 2.98x | 2.29x | Matches DIB (proves cached write-back RAM) |
-| `(g)` `v2-l1row` (1,280 B) | 3.22 | 3.23 | 2.56 | 3.24x | 2.49x | Compute-only L1-resident row floor |
+| `(g)` `v2-l1row` (1,280 B) | 3.22 | 3.23 | 2.56 | 3.24x | 2.49x | L1-resident dst row (`dst_stride=0`); Y/U/V still read from DRAM |
 
-Raw 491,520 B bandwidth on the same unit:
-- `memset`: `1.53 ms` DIB (`306.4 MB/s`) vs `1.52 ms` `malloc` (`307.4 MB/s`)
-- `memcpy`: `2.79 ms` DIB (`167.8 MB/s`) vs `2.83 ms` `malloc` (`165.5 MB/s`)
-- `neon-vst1`: `1.46 ms` DIB (`319.1 MB/s`) vs `1.50 ms` `malloc` (`312.3 MB/s`)
+`bitexact_check: PASS` (`v1 == v2-nohints == v2-hints-nopld == v2-hints-pld == v2-RAM`, checksum `0xaea1e4d6`);
+speedup ratios are printed by `s2amcscbench` from unrounded timings. Note that `(g)` only keeps the
+1,280 B destination row in L1 while `Y/U/V` still stream from DRAM; trailing `(e)` (`3.22` vs `3.11 ms`)
+likely reflects `pld` prefetching (if built without `USE_PLD=1`) and DRAM read streaming.
+
+Raw 491,520 B bandwidth on the same unit (binary `MiB/s`; printed as `MB/s` in raw log):
+- `memset`: `1.53 ms` DIB (`306.4 MiB/s`) vs `1.52 ms` `malloc` (`307.4 MiB/s`)
+- `memcpy`: `2.79 ms` DIB (`167.8 MiB/s`) vs `2.83 ms` `malloc` (`165.5 MiB/s`)
+- `neon-vst1`: `1.46 ms` DIB (`319.1 MiB/s`) vs `1.50 ms` `malloc` (`312.3 MiB/s`)
 
 Scaling `memcpy` to `640x384` `I420 -> RGB565` (~860 KB touched) gives a **`~2.44 ms`
 memory floor**, placing `v2-hints-pld` (`3.11 ms` avg, `2.55 ms` min) near the i.MX51 ceiling.
@@ -40,8 +45,7 @@ memory floor**, placing `v2-hints-pld` (`3.11 ms` avg, `2.55 ms` min) near the i
 1. **The hidden hotspot:** `AutoKit.exe` spends a large slice of its video thread inside
    `0x000278c0`, a scalar BT.601 limited-range Bayer-dithered `I420 -> RGB565` converter
    with zero NEON/VFP instructions in `.text`. (Separately, `Uigeardll2.dll` logs
-   `SJXEffect888.cpp(50): IsHaveNeon() = 0` — that reflects WinCE 6.0's broken NEON
-   feature query inside AutoKit's UI effects library, **not** the video decode/CSC path.)
+   `SJXEffect888.cpp(50): IsHaveNeon() = 0` — that comes from AutoKit's UI effects library, **not** the video decode/CSC path.)
 2. **Why `v1` (`asm/neon_i420_rgb565.S`) only hit `1.29x`:** To avoid saving `d8-d15`,
    `v1` spilled `R8` to `[sp]` via `vst1.8 {d30}, [sp]` -> 4 instructions -> `vld1.8 {d30}, [sp]`
    four times per 32-pixel iteration. On in-order Cortex-A8 that triggered severe
@@ -56,7 +60,8 @@ memory floor**, placing `v2-hints-pld` (`3.11 ms` avg, `2.55 ms` min) near the i
      `((r2 | r3 | uv_stride) & 7) == 0` (handles e.g. `648x384` where `uv_stride = 324`).
    - `pld` prefetching on `Y0`, `Y1`, `U`, and `V`.
    - Exact same BT.601 limited-range integer math as `v1` (bias `+224/64 = +3.5`) ->
-     **bit-exact** against `v1` and guarded fallback directly to `0x000278c0`.
+     **bit-exact** against `v1` (`bitexact_check: PASS`, `0xaea1e4d6`; `orig` differs due to Bayer dithering)
+     and guarded fallback directly to `0x000278c0`.
 
 ## Real-Car Confirmation (`drive.log`)
 
@@ -64,7 +69,8 @@ Full table and caveats in [`docs/drive-profile-comparison.md`](docs/drive-profil
 - **`CSC LR` share** of active `AutoKit p252`: `24.53%` (`orig`) -> `21.59%` (`v1`) ->
   **`8.79%`** (`v2` full steady) / **`9.46%`** (`v2` pre-NK burst).
 - **Implied total-CPU share** (`AK_p252 * CSC_LR`): `~8.7%` (`orig`) / `~9.1%` (`v1`) ->
-  **`~2.8-3.0%`** (`v2`), roughly **~6 percentage points** of the 600 MHz CPU freed.
+  **`~2.8-3.0%`** (`v2`), **~6 percentage points** of the 600 MHz CPU freed (`CSC LR` also fell out of the
+  top-8 in 5/21 `v2` snapshots vs 0/16 `v1`).
 - **Profiler caveats:** `where|` only records the top-8 PC/LR buckets per 40-sample
   snapshot, so `.neon` PC drops (`15.34% -> 4.14%`, absent in 7/21 snapshots) are biased
   downward by truncation. `orig` also ran lighter H.264 CABAC (`44d0`: `9.94%`) than `v1`
@@ -81,7 +87,8 @@ Full table and caveats in [`docs/drive-profile-comparison.md`](docs/drive-profil
 - `tools/build_cscbench_job.py` — builds read-only `s2am` benchmark job
 - `tools/build_v2_jobs.py` — builds safe `v1`/`orig -> v2` upgrade & stock rollback jobs
 - `wince/s2amcscbench.c` — standalone `COREDLL`-only WinCE ARM microbenchmark
-- `wince/s2amakswap.c`, `wince/s2amakswap2.c` — SHA-256 verified WinCE swap/rollback helpers
+- `wince/s2amakswap.c` — SHA-256 verified WinCE swap/rollback helper (CLI args via MortScript `RunWait`)
+- `wince/s2amakswap2.c` — config-file `v1`/`orig -> v2` upgrade & rollback helper (avoids MortScript quoting bugs)
 - `tests/` — QEMU harnesses (`test_harness.c`, `test_v2_vs_v1.c`, `verify_patched_pe*.c`)
 - `docs/` — benchmark summary and 3-way `drive.log` analysis
 
@@ -101,8 +108,9 @@ Full table and caveats in [`docs/drive-profile-comparison.md`](docs/drive-profil
      -o neon_v2_hints_pld.o asm/neon_i420_rgb565_v2.S
    arm-mingw32ce-objcopy -O binary -j .text neon_v2_hints_pld.o neon_v2_hints_pld.bin
    ```
-2. Patch your own stock `AutoKit.exe` (`S2AM_REPO=/path/to/ford-sync-2-carplay`):
+2. Patch your own stock `AutoKit.exe`:
    ```sh
+   S2AM_REPO=/path/to/ford-sync-2-carplay \
    python3 tools/patch_autokit_neon.py \
      --in /path/to/stock-AutoKit.exe \
      --neon-bin neon_v2_hints_pld.bin \

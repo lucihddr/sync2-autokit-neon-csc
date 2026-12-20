@@ -13,7 +13,7 @@
  *        -DUSE_PLD=1            adds pld prefetching on Y, U, V
  *        -DFN_NAME=<sym>        export symbol name (default neon_i420_rgb565_v2)
  *        -DEXPECTED_LUT_ADDR=x  LUT address guard (default 0x00054560)
- *        -DALLOW_ZERO_DST_STRIDE=1  for L1-row compute-only microbenchmark ONLY
+ *        -DALLOW_ZERO_DST_STRIDE=1  for L1-row dst-reuse microbenchmark ONLY
  *                                   (when dst_stride == 0, reuses row 0 buffer!)
  *        -DSTANDALONE_FALLBACK  call extern orig_fallback_fn instead of 0x278c0
  *

@@ -28,8 +28,8 @@ with `ce-neon-safe` FFmpeg decoder.
 | **Implied total-CPU share** (`AK_p252 * CSC_LR`) | **~8.7%** | **~9.1%** | **~2.8%** | **~3.0%** |
 | CSC / `.neon` PC (`%` of active `p252`)* | 123/644 (19.10%) | 81/528 (15.34%) | 24/580 (4.14%) | 18/370 (4.86%) |
 | `.neon` PC absent from top-8 | n/a | 1/16 snaps | 7/21 snaps | 4/14 snaps |
-| `avcodec` `44cf` / `44d0` / all | 6.4% / **9.9%** / 21.9% | 6.4% / **19.3%** / 29.9% | 5.7% / **21.6%** / 32.6% | 5.4% / **20.0%** / 31.4% |
-| `lr=0x44e61040` (H.264 CABAC) | 15.06% | 21.40% | 24.31% | 22.70% |
+| `avcodec` `0x44cf*` / `0x44d0*` / all (`%` of active `p252`) | 6.4% / **9.9%** / 21.9% | 6.4% / **19.3%** / 29.9% | 5.7% / **21.6%** / 32.6% | 5.4% / **20.0%** / 31.4% |
+| `lr=0x44e61040` (H.264 CABAC, `%` of active `p252`) | 15.06% | 21.40% | 24.31% | 22.70% |
 
 ## Methodological Caveats
 
@@ -38,8 +38,10 @@ with `ce-neon-safe` FFmpeg decoder.
    its individual 64-byte PC buckets frequently fell out of the top-8 (7/21 snapshots),
    biasing the observed `.neon` PC share downward (`15.34% -> 4.14%`).
    `CSC LR` (`24.53% -> 21.59% -> 8.79%` full / `9.46%` pre-NK) and implied total-CPU
-   share (`~8.7%` orig / `~9.1%` v1 -> `~2.8-3.0%` v2, roughly **~6 pp of 600 MHz CPU freed**)
-   are the cleaner real-car comparisons.
+   share (`~8.7%` orig / `~9.1%` v1 -> `~2.8-3.0%` v2, **~6 pp of 600 MHz CPU freed**)
+   are the cleaner real-car comparisons, though `CSC LR` also fell out of the top-8 in
+   5/21 `v2` full snapshots (3/14 pre-NK, 2/23 `orig`, 0/16 `v1`), likely pulling the
+   `v2` figures slightly downward.
 2. **Workload shift in `orig` vs `v1`/`v2`:** The `orig` capture had substantially lighter
    H.264 CABAC decode activity (`44d0`: `9.94%`) than `v1` (`19.32%`) and `v2` (`21.55%`
    full / `20.00%` pre-NK), so raw `AK p252` deltas across `orig` are workload-dependent.

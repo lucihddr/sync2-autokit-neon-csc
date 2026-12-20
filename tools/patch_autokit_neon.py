@@ -7,7 +7,7 @@ Works cleanly on BOTH stock AutoKit.exe (stock audio) and audio-patched
 AutoKit.exe (with .wohook already appended) without hard-coding .wohook assumptions.
 
 Reuses PE helpers from ford-sync-2-carplay/tools/patch_waveout.py (pass via
---s2am-repo or S2AM_REPO env var; defaults to ../ford-sync-2-carplay).
+S2AM_REPO env var; defaults to ~/sync2/ford-sync-2-carplay).
 """
 from __future__ import annotations
 
